@@ -33,7 +33,7 @@
 #include "constitutive.h"
 
 // The mesh form gmsh
-#include "meshes/gmsh_mesh.h"
+#include "meshes/gmsh_brick_mesh.h"
 
 using namespace std;
 using namespace oomph;
@@ -89,7 +89,7 @@ public:
     {
 
         std::string file = "cantiliver.msh";
-        Problem::mesh_pt() = new SolidGmshMesh<ELEMENT>(file, false);
+        Problem::mesh_pt() = new SolidGmshBrickMesh<ELEMENT>(file, false);
 
 
         // Complete build of elements
@@ -132,22 +132,60 @@ public:
         Doc_info.set_directory("RESLT");
 
     }
+  /// Actions before adapt. Empty
+  void actions_before_adapt() override {}
 
-    /// Update function (empty)
-    void actions_after_newton_solve() {}
-
-    /// Update function (empty)
-    void actions_before_newton_solve() {}
-
-    /// Actions before adapt. Empty
-    void actions_before_adapt(){}
-
-    /// Actions after adapt
-    void actions_after_adapt()
+  /// Actions after adapt
+  void actions_after_adapt() override
     {
-        // Pin the redundant solid pressures (if any)
-        PVDEquationsBase<3>::pin_redundant_nodal_solid_pressures(mesh_pt()->element_pt());
+      // Pin the redundant solid pressures (if any)
+      PVDEquationsBase<3>::pin_redundant_nodal_solid_pressures(mesh_pt()->element_pt());
     }
+
+  void solve()
+    {
+
+      // Set output directory
+      char dirname[100];
+
+      sprintf(dirname,"RESLT");
+
+
+      // Prepare output
+      Doc_info.set_directory(dirname);
+
+      // Doc solution
+      doc_solution();
+
+
+      //Parameter incrementation
+      unsigned nstep=5;
+
+      double g_increment=1.0e-1;
+      for(unsigned i=0;i<nstep;i++)
+      {
+        // Increment load
+        Input::Gravity+=g_increment;
+
+
+        // Solve it
+        newton_solve();
+
+
+        // Doc solution
+        doc_solution();
+
+      }
+
+    };
+
+protected:
+    /// Update function (empty)
+    void actions_after_newton_solve() override {}
+
+    /// Update function (empty)
+    void actions_before_newton_solve() override {}
+
 
     /// Doc the solution
     void doc_solution()
@@ -173,54 +211,16 @@ public:
 
 
     /// Access function for the mesh
-    SolidGmshMesh<ELEMENT>* mesh_pt()
+    SolidGmshBrickMesh<ELEMENT>* mesh_pt()
     {
-        return dynamic_cast<SolidGmshMesh<ELEMENT>*>(Problem::mesh_pt());
+        return dynamic_cast<SolidGmshBrickMesh<ELEMENT>*>(Problem::mesh_pt());
     }
-
-
-    void solve()
-    {
-
-        // Set output directory
-        char dirname[100];
-
-        sprintf(dirname,"RESLT");
-
-
-        // Prepare output
-        Doc_info.set_directory(dirname);
-
-        // Doc solution
-        doc_solution();
-
-
-        //Parameter incrementation
-        unsigned nstep=5;
-
-        double g_increment=1.0e-1;
-        for(unsigned i=0;i<nstep;i++)
-        {
-            // Increment load
-            Input::Gravity+=g_increment;
-
-
-            // Solve it
-            newton_solve();
-
-
-            // Doc solution
-            doc_solution();
-
-        }
-
-    };
 
 private:
 
     /// DocInfo object for output
     DocInfo Doc_info;
-    SolidGmshMesh<ELEMENT>* Solid_mesh_pt;
+    SolidGmshBrickMesh<ELEMENT>* Solid_mesh_pt;
 };
 
 

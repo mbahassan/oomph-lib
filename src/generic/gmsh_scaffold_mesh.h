@@ -28,7 +28,7 @@
 
 #include "mesh.h"
 #include "Qelements.h"
-#include "gmsh_read.h"
+#include "gmsh_3d.h"
 
 namespace oomph
 {
@@ -43,7 +43,7 @@ namespace oomph
         GmshScaffoldMesh() = default;
 
         /// Constructor: Pass the filename of the hexahedral file
-        GmshScaffoldMesh(const std::string& file_name, bool verbose);
+        GmshScaffoldMesh(std::string_view file_name, bool verbose);
 
         /// Empty destructor
         ~GmshScaffoldMesh() {}
@@ -106,7 +106,7 @@ namespace oomph
             return Element_attribute[e];
         }
 
-        std::vector<GMSH::Boundary> boundaries;
+        // GMSH::Boundar boundaries;
 
         std::unordered_map<int, int> orderedBC;
 

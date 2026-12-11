@@ -47,8 +47,13 @@ project(
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake/")
 
 # Specify the C++ standard
-set(CMAKE_C_STANDARD 17)
-set(CMAKE_CXX_STANDARD 17)
+# (defaults can be overridden with e.g. -DCMAKE_CXX_STANDARD=23)
+if(NOT DEFINED CMAKE_C_STANDARD)
+  set(CMAKE_C_STANDARD 17)
+endif()
+if(NOT DEFINED CMAKE_CXX_STANDARD)
+  set(CMAKE_CXX_STANDARD 17)
+endif()
 set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
 
 # Build in Release (fully optimised) mode by default

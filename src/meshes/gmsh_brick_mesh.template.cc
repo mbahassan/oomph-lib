@@ -42,7 +42,7 @@ namespace oomph
     /// Build unstructured tet mesh based on output from scaffold
     //========================================================================
     template<class ELEMENT>
-    void GmshMesh<ELEMENT>::build_from_scaffold(TimeStepper* time_stepper_pt)
+    void GmshBrickMesh<ELEMENT>::build_from_scaffold(TimeStepper* time_stepper_pt)
     {
         // Mesh can only be built with 3D Telements.
         MeshChecker::assert_geometric_element<QElementGeometricBase, ELEMENT>(3);

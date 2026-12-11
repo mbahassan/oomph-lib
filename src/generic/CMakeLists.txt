@@ -65,6 +65,8 @@ set(HEADERS
     geompack_scaffold_mesh.h
     gmsh_scaffold_mesh.h
     gmsh_read.h
+        gmsh_data.h
+        gmsh_3d.h
     tetgen_scaffold_mesh.h
     pseudo_buckling_ring.h
     simple_cubic_scaffold_tet_mesh.h
@@ -177,6 +179,8 @@ set(SOURCES
     geompack_scaffold_mesh.cc
     gmsh_scaffold_mesh.cc
     gmsh_read.cc
+        gmsh_data.cc
+        gmsh_3d.cc
     tetgen_scaffold_mesh.cc
     simple_cubic_scaffold_tet_mesh.cc
     line_mesh.cc

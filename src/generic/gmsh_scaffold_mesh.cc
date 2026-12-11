@@ -40,32 +40,32 @@ namespace oomph
     /// that BoundaryNodes are constructed. Any additional boundaries are
     /// determined from the face boundary information.
     //======================================================================
-    GmshScaffoldMesh::GmshScaffoldMesh(const std::string& file_name, bool verbose)
+    GmshScaffoldMesh::GmshScaffoldMesh(const std::string_view file_name, bool verbose)
     {
         // Process the element file
         // --------------------------
-        GMSH::Gmsh rg(file_name, verbose);
-        boundaries = rg.boundaries;
+        GMSH::Gmsh3D rg(file_name, verbose);
+        //boundaries = rg.boundaries;
         orderedBC = rg.orderedBC;
-        std::vector<GMSH::Node> nodes = rg.getNodes();
-        std::vector<GMSH::Edge> edges = rg.getEdges();
+        auto nodes = rg.nodes;
+        auto edges = rg.edges;
 
         // dimension of the mesh
-        const unsigned dim = rg.getMeshDim();
-        std::vector<GMSH::Quad> faces = rg.getQuads();
-        std::vector<GMSH::Hexa> bricks= rg.getHexas();
+        const unsigned dim = rg.is3D();
+        auto faces = rg.quads;
+        auto bricks= rg.hexas;
 
 
-        unsigned n_local_face = rg.getFacesPerElement();
-        unsigned n_local_edge = rg.getEdgesPerElement();
+        unsigned n_local_face = rg.isStaggered() ? 6 : 6; //rg.getFacesPerElement();
+        unsigned n_local_edge = 12; // rg.erg.getEdgesPerElement();
 
 
-        if (dim ==2){
+        if (!dim){
             std::cout<< "Mesh is 2D!" <<std::endl;
             exit(-1);
         }
         // Read in number of elements
-        unsigned n_element = bricks.size();
+        unsigned n_element = rg.getNumHexas(); // size();
 
         // Read in number of nodes per element // this should be constant = 8
         unsigned n_local_node = rg.getNodesPerElement();
@@ -96,9 +96,9 @@ namespace oomph
         unsigned k = 0;
 
         // Read in global node numbers
-        for (auto &brick: bricks)
+        for (auto &tags: bricks.nodesTag)
         {
-            for (auto node: brick.nodesTag) {
+            for (auto node: tags) {
                 Global_node[k] = node;
                 k++;
             }
@@ -112,10 +112,10 @@ namespace oomph
         //--------------------
 
         // Read in the number of nodes
-        unsigned n_node = nodes.size();
+        unsigned n_node = rg.getNumberOfNodes();//.size();
 
         // Create a vector of boolean so as not to create the same node twice
-        std::vector<bool> done(n_node, false);
+        std::vector done(n_node, false);
 
         // Resize the Node vector
         Node_pt.resize(n_node);
@@ -131,13 +131,13 @@ namespace oomph
         // If not
         for (unsigned i = 0; i < n_node; i++)
         {
-            x_node[i] = nodes[i].coord[0];
-            y_node[i] = nodes[i].coord[1];
-            z_node[i] = nodes[i].coord[2];
+            x_node[i] = nodes.X[i];
+            y_node[i] = nodes.Y[i];
+            z_node[i] = nodes.Z[i];
 
-            bound[i].resize(nodes[i].boundaries.size());
+            bound[i].resize(nodes.boundaries[i].size());
             int c = 0;
-            for (auto it = nodes[i].boundaries.begin(); it != nodes[i].boundaries.end(); ++it) {
+            for (auto it = nodes.boundaries[i].begin(); it != nodes.boundaries[i].end(); ++it) {
                 bound[i][c] = *it;
                 c++;
             }
@@ -146,13 +146,13 @@ namespace oomph
 
         // Determine the highest boundary index
         //------------------------------------
-        unsigned n_bound = rg.getBoundSize();
+        unsigned n_bound = rg.boundaries.size();
 
         // Process face to extract boundary faces
         //--------------------------------------------
 
         // Number of faces in faces
-        unsigned n_face = faces.size();
+        unsigned n_face = faces.quadTag.size();
 
 
         // Storage for the global node numbers (in the gmsh 1-based
@@ -174,15 +174,15 @@ namespace oomph
         // there is a +1 here
         Vector<std::set<unsigned>> node_on_faces(n_node);
 
-        for (int i = 0; i < faces.size(); ++i)
+        for (int i = 0; i < n_face; ++i)
         {
-            first_node[i]  = faces[i].nodesTag[0];
-            second_node[i] = faces[i].nodesTag[1];
-            third_node[i]  = faces[i].nodesTag[2];
-            forth_node[i]  = faces[i].nodesTag[3];
+            first_node[i]  = faces.nodesTag[i][0];
+            second_node[i] = faces.nodesTag[i][1];
+            third_node[i]  = faces.nodesTag[i][2];
+            forth_node[i]  = faces.nodesTag[i][3];
 
             // \todo: what if more than b.c.?
-            auto it = faces[i].boundaries.begin();
+            auto it = faces.boundaries[i].begin();
             face_boundary[i] = *it;
 
             // Add the face index to each node
@@ -269,8 +269,8 @@ namespace oomph
         // face nodes.
         // The faces that lie on boundaries will have already been allocated so
         // we can start from there
-        for (auto& face: faces) {
-            if (*face.boundaries.begin() == 0) Nglobal_face++;
+        for (auto& face: faces.boundaries) {
+            if (*face.begin() == 0) Nglobal_face++;
         }
 
 
@@ -281,13 +281,13 @@ namespace oomph
 
         // 0-based index scheme used to construct a global lookup for each
         // edge that will be used to uniquely construct interior edge nodes
-        Nglobal_edge = edges.size();
+        Nglobal_edge = edges.edgeTag.size();
 
         // Conversion from the edge numbers to the nodes at the end
         // of each edge
 
         // Loop over the elements
-        for (unsigned e = 0; e < bricks.size(); e++)
+        for (unsigned e = 0; e < bricks.hexaTag.size(); e++)
         {
             // Each element has six faces
             Face_boundary[e].resize(n_local_face);
@@ -316,27 +316,27 @@ namespace oomph
             // already been visited The global index for the i-th face will be stored
             // in Face_index[i]
 
-            GMSH::Hexa& brick = bricks[e];
+            auto& brick = bricks.hexaTag[e];
             // Loop over the local faces in the element
-            for (unsigned i = 0; i < brick.quadsTag.size(); ++i)
+            for (unsigned i = 0; i < bricks.quadsTag[e].size(); ++i)
             {
-                //std::vector<int> facesTags = brick.quadsTag;
+                // std::vector<int> facesTags = brick.quadsTag;
 
                 // Otherwise we already have a face
-                GMSH::Quad& face = faces[brick.quadsTag[i]];
+                auto face = faces.quadTag[bricks.quadsTag[e][i]];
 
-                auto it_b = face.boundaries.begin();
+                auto it_b = faces.boundaries[face].begin();
                 if (*it_b > 0 )
                 {
                     // Set the face index
-                    Face_index[e][i] = face.quadTag;
+                    Face_index[e][i] = face;
 
                     // Allocate the boundary index, if it's a boundary
                     Face_boundary[e][i] = *it_b;
 
                     // Add the nodes to the boundary look-up scheme in
                     // oomph-lib (0-based) index
-                    for (int nodeTag : face.nodesTag)
+                    for (int nodeTag : faces.nodesTag[face])
                     {
                         auto b = *it_b - 1;
                         // Don't add the omitted node
@@ -346,30 +346,32 @@ namespace oomph
                 else
                 {
                     // Allocate the next global index
-                    Face_index[e][i] = face.quadTag;
+                    Face_index[e][i] = face;
 
                 }
-            } // end of loop over the faces
+            }
+            // end of loop over the faces
 
 
             Edge_index[e].resize(n_local_edge);
 
             // Loop over the element edges and assign global edge numbers // we have 12 edges on 1 hexa element
-            for (unsigned i = 0; i < brick.edgesTag.size(); ++i)
+            for (unsigned i = 0; i < bricks.edgesTag[e].size(); ++i)
             {
-                std::vector<int> edgesTags = brick.edgesTag;
+                std::vector<int> edgesTags = bricks.edgesTag[e];
 
-                GMSH::Edge& edge = edges[edgesTags[i]];
+                auto edge = edges.edgeTag[edgesTags[i]];
 
                 // Allocate the next global index
-                Edge_index[e][i] = edge.edgeTag;
+                Edge_index[e][i] = edge;
 
                 // Otherwise we already have an edge
 
                 // Set the edge index from the result of the intersection
-                Edge_index[e][i] = edge.edgeTag;
+                Edge_index[e][i] = edge;
 
-            } // end for edge
+            }
+            // end for edge
 
         } // end for e
 
@@ -381,9 +383,9 @@ namespace oomph
 
         // Now loop over all the boundary faces and mark that all edges
         // must also lie on the boundary
-        for (unsigned i = 0; i < edges.size(); ++i)
+        for (unsigned i = 0; i < edges.edgeTag.size(); ++i)
         {
-            if (*edges[i].boundaries.begin() > 0)
+            if (*edges.boundaries[i].begin() > 0)
             {
                 Edge_boundary[i] = true;
             }

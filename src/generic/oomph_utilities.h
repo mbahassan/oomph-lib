@@ -1030,7 +1030,7 @@ namespace oomph
     /// empty_my_memory_usage_file(). Note: This requires getpid() which is
     /// defined in unistd.h so if you don't have that we won't build that
     /// function!
-    void doc_my_memory_usage(const std::string& prefix_string = 0);
+    void doc_my_memory_usage(const std::string& prefix_string = "");
 
 #endif
 

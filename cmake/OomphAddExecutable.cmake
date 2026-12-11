@@ -11,7 +11,7 @@
 #                          LIBRARIES        <required-libraries>
 #                          [CXX_DEFINITIONS <preprocessor-definitions>]
 #                          [CXX_OPTIONS     <compiler-options>]
-#                          [CXX_STANDARD    <14|17|20>]
+#                          [CXX_STANDARD    <14|17|20|23>]
 #                          [LINK_OPTIONS    <link-options>]
 #                          [SILENCE_NO_LIBS_SUPPLIED_WARNING])
 #
@@ -92,7 +92,7 @@ function(oomph_add_executable)
       )
     endif()
   elseif(CXX_STANDARD)
-    set(SUPPORTED_CMAKE_STANDARDS 14 17 20)
+    set(SUPPORTED_CMAKE_STANDARDS 14 17 20 23)
     if(NOT CXX_STANDARD IN_LIST SUPPORTED_CMAKE_STANDARDS)
       message(FATAL_ERROR
         "Supplied invalid argument ${CXX_STANDARD} to CXX_STANDARD. "
